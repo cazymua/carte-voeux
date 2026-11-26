@@ -1,13 +1,879 @@
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="UTF-8"><title>Carte de vœux</title>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Générateur de Souhaits — ArtForge</title>
 <style>
-  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f0a14;font-family:Georgia,serif}
-  .card{position:relative;width:min(90vw,420px);aspect-ratio:3/4;border-radius:16px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.6),0 0 0 2px #fbbf24}
-  .card img{width:100%;height:100%;object-fit:cover;display:block}
-  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:24px;background:linear-gradient(0deg,rgba(0,0,0,.85) 0%,transparent 60%)}
-  .msg{font-size:20px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.8);line-height:1.4;font-style:italic}
-  .from{font-size:13px;color:#fbbf24;margin-top:8px;text-align:right}
-  
+  :root{
+    --bg:#0f0a14; --panel:#1a1220; --panel2:#241830; --line:#3d2a4a;
+    --ink:#f5e8ff; --mut:#a890b8; --acc:#d946ef; --acc2:#f0abfc; --gold:#fbbf24;
+    --ok:#4ade80; --bad:#ef4444; --pink:#ec4899; --blue:#3b82f6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Georgia','Times New Roman',serif;background:var(--bg);color:var(--ink);min-height:100vh;
+    background-image:radial-gradient(circle at 15% 15%, rgba(217,70,239,.12), transparent 50%),radial-gradient(circle at 85% 85%, rgba(236,72,153,.10), transparent 50%)}
+  header{display:flex;align-items:center;gap:16px;padding:16px 24px;border-bottom:2px solid var(--acc);background:linear-gradient(180deg,#1f0f2a,#0f0a14)}
+  header h1{font-size:22px;margin:0;letter-spacing:2px;color:var(--gold);text-shadow:0 0 12px rgba(251,191,36,.5)}
+  header .sub{color:var(--mut);font-size:12px;font-style:italic}
+  .tabs{display:flex;gap:6px;padding:10px 24px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+  .tab{padding:9px 18px;border:2px solid var(--line);background:var(--panel2);color:var(--mut);cursor:pointer;border-radius:20px;font-size:13px;font-family:inherit;font-weight:bold;letter-spacing:.5px;transition:all .2s}
+  .tab:hover{color:var(--ink);border-color:var(--acc);box-shadow:0 0 8px rgba(217,70,239,.4)}
+  .tab.active{background:linear-gradient(135deg,var(--acc),var(--pink));color:#fff;border-color:var(--acc);box-shadow:0 0 16px rgba(217,70,239,.6)}
+  main{padding:24px;max-width:1500px;margin:0 auto}
+  .view{display:none}
+  .view.active{display:block}
+  .grid{display:grid;grid-template-columns:380px 1fr;gap:22px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px;box-shadow:0 4px 20px rgba(0,0,0,.4)}
+  .card h3{margin:0 0 14px;font-size:15px;color:var(--gold);letter-spacing:1px;border-bottom:1px solid var(--line);padding-bottom:8px}
+  label{display:block;font-size:11px;color:var(--mut);margin:12px 0 5px;letter-spacing:.5px;font-weight:bold;text-transform:uppercase}
+  input,select,textarea{width:100%;background:#0b0710;border:1px solid var(--line);color:var(--ink);padding:10px 12px;border-radius:6px;font-family:inherit;font-size:13px}
+  textarea{resize:vertical;min-height:70px}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(217,70,239,.2)}
+  button{background:linear-gradient(135deg,var(--acc),var(--pink));color:#fff;border:none;padding:10px 18px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:13px;font-weight:bold;letter-spacing:.3px;box-shadow:0 2px 10px rgba(217,70,239,.3);transition:all .15s}
+  button:hover{transform:translateY(-1px);box-shadow:0 4px 16px rgba(217,70,239,.5)}
+  button:active{transform:translateY(0)}
+  button.ghost{background:transparent;color:var(--acc2);border:2px solid var(--acc);box-shadow:none}
+  button.ghost:hover{background:rgba(217,70,239,.15)}
+  button.danger{background:linear-gradient(135deg,#ef4444,#dc2626);box-shadow:0 2px 10px rgba(239,68,68,.3)}
+  button.gold{background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#1a1220}
+  button.small{padding:6px 12px;font-size:11px;border-radius:6px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .row.grow > *{flex:1 1 auto}
+  .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-top:14px}
+  .thumb{position:relative;background:#000;border:1px solid var(--line);border-radius:8px;overflow:hidden;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .thumb .fav{position:absolute;top:6px;right:6px;background:rgba(0,0,0,.7);border:none;color:var(--gold);font-size:16px;cursor:pointer;padding:3px 8px;border-radius:6px}
+  .thumb .cap{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(0deg,rgba(0,0,0,.9),transparent);font-size:10px;padding:16px 8px 6px;color:#ddd;word-break:break-word;line-height:1.3}
+  .status{font-size:12px;padding:8px 12px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);color:var(--mut);margin-top:12px;white-space:pre-wrap;font-family:monospace;min-height:20px}
+  .status.ok{color:var(--ok);border-color:var(--ok);background:rgba(74,222,128,.08)}
+  .status.bad{color:var(--bad);border-color:var(--bad);background:rgba(239,68,68,.08)}
+  .style-list,.bulk-list{max-height:380px;overflow-y:auto;margin-top:8px}
+  .item{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:11px 12px;margin-bottom:8px;font-size:12px;cursor:pointer;transition:all .15s}
+  .item:hover{border-color:var(--acc);transform:translateX(2px)}
+  .item.sel{border-color:var(--acc);background:rgba(217,70,239,.12);box-shadow:inset 3px 0 0 var(--acc)}
+  .item .t{font-weight:bold;color:var(--gold);margin-bottom:4px;font-size:13px}
+  .item .d{color:var(--mut);font-size:11px;line-height:1.4;max-height:60px;overflow:hidden}
+  .api-panel{position:fixed;bottom:0;left:0;right:0;background:var(--panel);border-top:2px solid var(--acc);padding:12px 24px;z-index:100;transform:translateY(calc(100% - 44px));transition:transform .25s;box-shadow:0 -4px 20px rgba(0,0,0,.6)}
+  .api-panel.open{transform:translateY(0)}
+  .api-panel .head{display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-size:13px;color:var(--gold);font-weight:bold;letter-spacing:1px}
+  .api-panel .body{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:800px){.api-panel .body{grid-template-columns:1fr}}
+  .keys{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+  .keyrow{display:flex;gap:8px;align-items:center;font-size:11px;background:var(--panel2);padding:6px 10px;border-radius:6px;border:1px solid var(--line)}
+  .keyrow .mask{flex:1;color:var(--mut);font-family:monospace;overflow:hidden;text-overflow:ellipsis}
+  .keyrow .del{background:transparent;border:none;color:var(--bad);cursor:pointer;font-size:14px;padding:0 4px}
+  .badge{display:inline-block;font-size:10px;padding:2px 8px;border-radius:10px;background:rgba(217,70,239,.2);color:var(--acc2);border:1px solid var(--acc);margin-left:6px;font-weight:bold}
+  .hist{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+  .hitem{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:12px}
+  .hitem .meta{font-size:11px;color:var(--mut);display:flex;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+  .hitem .prompt{font-size:12px;color:var(--ink);margin-top:5px;line-height:1.5;padding:8px;background:#0b0710;border-radius:6px;border-left:3px solid var(--acc)}
+  .hitem .thumbs{margin-top:10px}
+  .hitem .thumbs .thumb{aspect-ratio:3/4}
+  .btnrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .hint{font-size:11px;color:var(--mut);font-style:italic;margin-top:8px;line-height:1.4}
+  .empty{color:var(--mut);font-size:12px;text-align:center;padding:24px;font-style:italic;border:1px dashed var(--line);border-radius:8px}
+  .kpi{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .kpi .box{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-size:10px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px;font-weight:bold}
+  .kpi .box b{color:var(--gold);font-size:16px;display:block;margin-bottom:2px}
+  .progress{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;margin-top:10px}
+  .progress > div{height:100%;background:linear-gradient(90deg,var(--acc),var(--gold));width:0%;transition:width .3s}
+  .switch{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--mut);cursor:pointer;margin-top:12px;padding:8px 10px;background:var(--panel2);border-radius:6px;border:1px solid var(--line)}
+  .switch input{width:auto;accent-color:var(--acc)}
+  .switch:hover{border-color:var(--acc)}
+
+  /* ===== CARTE ANIMÉE ===== */
+  .card-preview{position:relative;width:100%;max-width:420px;aspect-ratio:3/4;margin:0 auto;border-radius:16px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.6),0 0 0 2px var(--gold);background:#000}
+  .card-preview img{width:100%;height:100%;object-fit:cover;display:block}
+  .card-preview .overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:24px;background:linear-gradient(0deg,rgba(0,0,0,.85) 0%,transparent 60%)}
+  .card-preview .msg{font-size:20px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.8);line-height:1.4;font-style:italic}
+  .card-preview .from{font-size:13px;color:var(--gold);margin-top:8px;text-align:right}
+
+  /* Animations */
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-12px)} }
+  @keyframes pulse { 0%,100%{opacity:.6;transform:scale(1)} 50%{opacity:1;transform:scale(1.15)} }
+  @keyframes sparkle { 0%,100%{opacity:0;transform:scale(.5) rotate(0deg)} 50%{opacity:1;transform:scale(1) rotate(180deg)} }
+  @keyframes confetti-fall { 0%{transform:translateY(-100vh) rotate(0deg);opacity:1} 100%{transform:translateY(100vh) rotate(720deg);opacity:0} }
+  @keyframes petal-fall { 0%{transform:translateY(-100vh) translateX(0) rotate(0deg);opacity:1} 100%{transform:translateY(100vh) translateX(60px) rotate(360deg);opacity:0} }
+  @keyframes star-twinkle { 0%,100%{opacity:.2;transform:scale(.8)} 50%{opacity:1;transform:scale(1.3)} }
+  @keyframes heart-float { 0%{transform:translateY(0) scale(1);opacity:1} 100%{transform:translateY(-200px) scale(1.8);opacity:0} }
+  @keyframes glow { 0%,100%{box-shadow:0 0 20px rgba(251,191,36,.4)} 50%{box-shadow:0 0 40px rgba(251,191,36,.9)} }
+
+  .anim-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  .anim-confetti{position:absolute;width:8px;height:14px;background:var(--c,#f00);top:-20px;animation:confetti-fall linear infinite}
+  .anim-petal{position:absolute;width:14px;height:14px;background:var(--c,#f9a);border-radius:50% 0 50% 0;top:-20px;animation:petal-fall linear infinite}
+  .anim-star{position:absolute;width:4px;height:4px;background:#fff;border-radius:50%;animation:star-twinkle ease-in-out infinite}
+  .anim-heart{position:absolute;font-size:20px;bottom:-30px;animation:heart-float ease-out infinite}
+  .anim-sparkle{position:absolute;font-size:16px;animation:sparkle ease-in-out infinite}
+
+  .anim-label{display:inline-block;padding:4px 10px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-size:11px;color:var(--mut);cursor:pointer;margin:3px}
+  .anim-label.active{background:rgba(217,70,239,.2);border-color:var(--acc);color:var(--acc2)}
+
+  .msg-input{width:100%;padding:12px;font-size:16px;font-family:Georgia,serif;font-style:italic;border-radius:8px;border:1px solid var(--line);background:#0b0710;color:var(--ink);min-height:80px;resize:vertical}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>✨ Générateur de Souhaits</h1>
+  <span class="sub">ArtForge · cartes de vœux animées personnalisées</span>
+</header>
+
+<div class="tabs">
+  <button class="tab active" data-v="generate">Créer</button>
+  <button class="tab" data-v="animations">✨ Animations</button>
+  <button class="tab" data-v="styles">Admin styles</button>
+  <button class="tab" data-v="library">Ma bibliothèque</button>
+  <button class="tab" data-v="favorites">Favoris</button>
+</div>
+
+<main>
+
+  <!-- ============ CREATE ============ -->
+  <section class="view active" id="v-generate">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h3>Paramètres de la carte</h3>
+
+          <label>Occasion</label>
+          <select id="selOccasion">
+            <option value="anniversaire">🎂 Anniversaire</option>
+            <option value="noel">🎄 Noël</option>
+            <option value="nouvel-an">🎆 Nouvel An</option>
+            <option value="mariage">💍 Mariage</option>
+            <option value="naissance">👶 Naissance</option>
+            <option value="saint-valentin">💝 Saint-Valentin</option>
+            <option value="fete-des-meres">🌸 Fête des Mères</option>
+            <option value="fete-des-peres">👔 Fête des Pères</option>
+            <option value="diplome">🎓 Diplôme</option>
+            <option value="condoleances">🕊️ Condoléances</option>
+            <option value="remerciement">🙏 Remerciement</option>
+            <option value="get-well">💐 Prompt rétablissement</option>
+            <option value="autre">✨ Autre / libre</option>
+          </select>
+
+          <label>Style visuel</label>
+          <select id="selStyle"></select>
+
+          <label>Ambiance / décor (optionnel)</label>
+          <textarea id="prompt" placeholder="Ex : un jardin fleuri au coucher du soleil, des lanternes flottantes..."></textarea>
+
+          <label>Image de référence (img → txt)</label>
+          <input type="file" id="refFile" accept="image/*">
+          <div class="hint">L'IA analyse la référence et injecte une description fidèle dans le prompt.</div>
+          <button class="ghost small" id="btnAnalyze" style="margin-top:8px">🔍 Analyser la référence</button>
+
+          <div class="switch" style="margin-top:14px">
+            <input type="checkbox" id="optimizer" checked>
+            <span>IA Optimizer (réécrit le prompt)</span>
+          </div>
+
+          <div class="row grow" style="margin-top:14px">
+            <div><label>Résolution</label>
+              <select id="res">
+                <option value="1K">1K</option>
+                <option value="2K" selected>2K</option>
+                <option value="3K">3K</option>
+                <option value="4K">4K</option>
+              </select></div>
+            <div><label>Ratio</label>
+              <select id="ratio">
+                <option value="1:1">1:1</option>
+                <option value="3:4" selected>3:4 (carte portrait)</option>
+                <option value="4:3">4:3 (carte paysage)</option>
+                <option value="2:3">2:3</option>
+                <option value="16:9">16:9</option>
+              </select></div>
+            <div><label>Images</label><input type="number" id="count" value="4" min="1" max="8"></div>
+            <div><label>Concurrence</label><input type="number" id="conc" value="2" min="1" max="5"></div>
+          </div>
+
+          <div class="btnrow" style="margin-top:16px">
+            <button class="gold" id="btnGen">✨ Générer les visuels</button>
+            <button class="ghost" id="btnPause">⏸ Pause</button>
+            <button class="danger" id="btnStop">⏹ Stop</button>
+          </div>
+
+          <div class="progress"><div id="prog"></div></div>
+          <div class="status" id="status">Prêt.</div>
+        </div>
+
+        <div class="card">
+          <h3>Message de la carte</h3>
+          <label>Texte du message</label>
+          <textarea class="msg-input" id="msgText" placeholder="Joyeux anniversaire ! Que cette journée soit remplie de joie et de rires..."></textarea>
+          <label>Signature (optionnel)</label>
+          <input id="msgFrom" placeholder="Avec tout mon amour, Marie">
+          <div class="btnrow" style="margin-top:10px">
+            <button class="ghost small" id="btnImproveMsg">✨ IA améliore le message</button>
+          </div>
+          <div class="status" id="msgStatus"></div>
+
+          <label style="margin-top:16px">Animation</label>
+          <div id="animChooser"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h3>Aperçu de la carte <span class="badge" id="previewBadge">Aucune image</span></h3>
+          <div class="card-preview" id="cardPreview">
+            <img id="previewImg" src="" alt="" style="display:none">
+            <div class="overlay" id="previewOverlay">
+              <div class="msg" id="previewMsg">Votre message apparaîtra ici...</div>
+              <div class="from" id="previewFrom"></div>
+            </div>
+            <div class="anim-layer" id="animLayer"></div>
+          </div>
+          <div class="btnrow" style="margin-top:14px;justify-content:center">
+            <button class="gold" id="btnApply">🎨 Appliquer le message & l'animation</button>
+            <button class="ghost" id="btnDownload">⬇ Télécharger (HTML)</button>
+          </div>
+          <div class="status" id="previewStatus"></div>
+        </div>
+
+        <div class="card">
+          <h3>Visuels générés <span class="badge" id="resCount">0</span></h3>
+          <div class="thumbs" id="out"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ANIMATIONS ============ -->
+  <section class="view" id="v-animations">
+    <div class="card">
+      <h3>Animations disponibles</h3>
+      <div class="hint">Clique sur une animation pour l'activer sur la carte. Certaines animations sont mieux adaptées à certaines occasions.</div>
+      <div id="animList" style="margin-top:14px"></div>
+    </div>
+    <div class="card">
+      <h3>Aperçu</h3>
+      <div class="card-preview" id="cardPreview2">
+        <img id="previewImg2" src="" alt="" style="display:none">
+        <div class="overlay">
+          <div class="msg" id="previewMsg2">Votre message apparaîtra ici...</div>
+          <div class="from" id="previewFrom2"></div>
+        </div>
+        <div class="anim-layer" id="animLayer2"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STYLES ============ -->
+  <section class="view" id="v-styles">
+    <div class="grid">
+      <div class="card">
+        <h3>Nouveau / éditer style</h3>
+        <label>Nom</label>
+        <input id="stName" placeholder="Ex : Aquarelle florale">
+        <label>Prompt de style</label>
+        <textarea id="stPrompt" placeholder="Décris les règles visuelles : palette, texture, lumière, composition..."></textarea>
+        <div class="btnrow">
+          <button id="stSave">💾 Enregistrer</button>
+          <button class="ghost" id="stImprove">✨ IA améliore</button>
+          <button class="danger small" id="stDelete">Supprimer</button>
+        </div>
+        <div class="hint">Détaille la palette, la texture, la lumière, le style d'illustration.</div>
+        <div class="status" id="stStatus"></div>
+      </div>
+      <div class="card">
+        <h3>Styles disponibles</h3>
+        <div class="style-list" id="styleList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ LIBRARY ============ -->
+  <section class="view" id="v-library">
+    <div class="card">
+      <h3>Historique <span class="badge" id="histCount">0</span></h3>
+      <div class="hist" id="hist"></div>
+    </div>
+  </section>
+
+  <!-- ============ FAVORITES ============ -->
+  <section class="view" id="v-favorites">
+    <div class="card">
+      <h3>Cartes favorites</h3>
+      <div class="thumbs" id="favOut"></div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ============ API PANEL ============ -->
+<div class="api-panel" id="apiPanel">
+  <div class="head" id="apiHead">🔑 AGNES API — clés et état <span id="apiBadge" class="badge">0 clé</span></div>
+  <div class="body">
+    <div>
+      <label>Ajouter une clé (une par ligne)</label>
+      <textarea id="apiInput" placeholder="sk-..."></textarea>
+      <div class="btnrow">
+        <button id="apiAdd">➕ Ajouter</button>
+        <button class="ghost" id="apiTest">Valider & tester</button>
+      </div>
+      <div class="status" id="apiStatus">Aucune clé.</div>
+    </div>
+    <div>
+      <label>Clés actives (rotation round-robin)</label>
+      <div class="keys" id="keysList"></div>
+      <div class="kpi">
+        <div class="box"><b id="kpiKeys">0</b>clés</div>
+        <div class="box"><b id="kpiImgs">0</b>images</div>
+        <div class="box"><b id="kpiRpm">0</b>RPM théorique</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// CONFIG — Agnes API Hub (corrigé)
+// ============================================================
+const API_BASE = "https://apihub.agnes-ai.com/v1";
+const MODEL_IMAGE = "agnes-image-2.5-flash";
+const MODEL_TEXT  = "agnes-2.5-flash";
+const MODEL_VISION = "agnes-2.5-flash";
+
+// ============================================================
+// STATE
+// ============================================================
+const S = {
+  styles: JSON.parse(localStorage.getItem('wish_styles') || 'null') || defaultStyles(),
+  keys:   JSON.parse(localStorage.getItem('wish_keys')   || '[]'),
+  history:JSON.parse(localStorage.getItem('wish_hist')   || '[]'),
+  favs:   JSON.parse(localStorage.getItem('wish_favs')   || '[]'),
+  selStyle: null,
+  running: false, paused: false, stop: false,
+  keyIdx: 0, totalGen: 0,
+  currentImage: null,
+  currentAnim: 'confetti',
+  currentMsg: '',
+  currentFrom: '',
+  currentOccasion: 'anniversaire',
+};
+
+function saveAll(){
+  localStorage.setItem('wish_styles', JSON.stringify(S.styles));
+  localStorage.setItem('wish_keys',   JSON.stringify(S.keys));
+  localStorage.setItem('wish_hist',   JSON.stringify(S.history.slice(0,200)));
+  localStorage.setItem('wish_favs',   JSON.stringify(S.favs));
+}
+
+// ============================================================
+// DEFAULT STYLES (cartes de vœux)
+// ============================================================
+function defaultStyles(){
+  return [
+    { id:'aquarelle', name:'Aquarelle florale', prompt:
+      "Illustration à l'aquarelle délicate, palette pastel (rose poudré, vert sauge, lavande, crème), bords fondus, texture papier aquarelle visible, lumière douce et diffuse, composition florale organique. Style romantique et chaleureux, sans photoréalisme." },
+    { id:'art-deco', name:'Art déco doré', prompt:
+      "Illustration Art déco élégante, lignes géométriques dorées, palette noir profond et or, motifs rayonnants, feuilles d'or, composition symétrique et raffinée. Style années 1920, luxe et sophistication. Aucune texture photo." },
+    { id:'cartoon', name:'Cartoon joyeux', prompt:
+      "Illustration cartoon joyeuse et colorée, contours épais, aplats de couleurs vives et saturées, formes arrondies, expressions exagérées, ambiance enfantine et festive. Style dessin animé moderne, sans ombres réalistes." },
+    { id:'minimal', name:'Minimaliste moderne', prompt:
+      "Illustration minimaliste moderne, formes géométriques simples, palette limitée de 2-3 couleurs douces, beaucoup d'espace négatif, composition épurée, ligne fine. Style contemporain et élégant, sans détail superflu." },
+    { id:'photographique', name:'Photographique poétique', prompt:
+      "Photographie poétique et cinématographique, lumière naturelle dorée, profondeur de champ marquée, palette chaude et harmonieuse, composition contemplative, grain de pellicule léger. Style magazine lifestyle haut de gamme." },
+    { id:'vintage', name:'Vintage rétro', prompt:
+      "Illustration vintage rétro, palette sépia, crème, rouge fané, bleu délavé, textures grain et papier vieilli, typographie d'époque, motifs géométriques et floraux années 50-60. Style nostalgique et chaleureux." },
+    { id:'cosmique', name:'Cosmique étoilé', prompt:
+      "Illustration cosmique onirique, ciel étoilé profond, nébuleuses colorées (violet, bleu, rose), étoiles filantes, lumière dorée scintillante, ambiance mystique et émerveillée. Style fantasy céleste." },
+    { id:'botanique', name:'Botanique naturaliste', prompt:
+      "Illustration botanique naturaliste, planches anciennes, aquarelle et encre fine, feuilles et fleurs détaillées, palette vert profond, ocre, blanc cassé, composition savante. Style cabinet de curiosités." },
+    { id:'festif', name:'Festif et chaleureux', prompt:
+      "Illustration festive et chaleureuse, lumières dorées, guirlandes, bougies, palette rouge, vert, or, crème, ambiance de fête intime, composition généreuse et accueillante. Style illustration contemporaine chaleureuse." },
+    { id:'zen', name:'Zen et apaisant', prompt:
+      "Illustration zen et apaisante, palette naturelle douce (beige, vert d'eau, gris pierre), formes fluides et organiques, lumière tamisée, composition équilibrée et sereine. Style méditatif et minimaliste." },
+  ];
+}
+
+// ============================================================
+// ANIMATIONS
+// ============================================================
+const ANIMATIONS = {
+  confetti: { name: '🎊 Confettis', desc: 'Pluie de confettis colorés', occasion: ['anniversaire','nouvel-an','mariage','diplome'] },
+  petals:   { name: '🌸 Pétales', desc: 'Pétales de fleurs qui tombent', occasion: ['mariage','saint-valentin','fete-des-meres','naissance'] },
+  stars:    { name: '⭐ Étoiles', desc: 'Étoiles scintillantes', occasion: ['noel','nouvel-an','cosmique','condoleances'] },
+  hearts:   { name: '💖 Cœurs', desc: 'Cœurs qui s\'envolent', occasion: ['saint-valentin','mariage','fete-des-meres'] },
+  sparkles: { name: '✨ Éclats', desc: 'Étincelles magiques', occasion: ['noel','nouvel-an','diplome','naissance'] },
+  none:     { name: '∅ Aucune', desc: 'Pas d\'animation', occasion: [] },
+};
+
+// ============================================================
+// HELPERS
+// ============================================================
+function uid(){ return Math.random().toString(36).slice(2,10); }
+function esc(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function setStatus(id, msg, kind){
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = msg;
+  el.className = 'status' + (kind ? ' ' + kind : '');
+}
+function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+
+// ============================================================
+// TABS
+// ============================================================
+document.querySelectorAll('.tab').forEach(t => {
+  t.onclick = () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('v-' + t.dataset.v).classList.add('active');
+    if (t.dataset.v === 'library') renderHistory();
+    if (t.dataset.v === 'favorites') renderFavs();
+    if (t.dataset.v === 'animations') renderAnimList();
+  };
+});
+
+// ============================================================
+// STYLES UI
+// ============================================================
+function renderStyles(){
+  const sel = document.getElementById('selStyle');
+  const list = document.getElementById('styleList');
+  sel.innerHTML = '<option value="">— Aucun —</option>';
+  list.innerHTML = '';
+  S.styles.forEach(st => {
+    const o = document.createElement('option');
+    o.value = st.id; o.textContent = st.name;
+    sel.appendChild(o);
+
+    const d = document.createElement('div');
+    d.className = 'item' + (S.selStyle === st.id ? ' sel' : '');
+    d.innerHTML = `<div class="t">${esc(st.name)}</div><div class="d">${esc(st.prompt)}</div>`;
+    d.onclick = () => {
+      S.selStyle = st.id;
+      document.getElementById('selStyle').value = st.id;
+      document.getElementById('stName').value = st.name;
+      document.getElementById('stPrompt').value = st.prompt;
+      renderStyles();
+    };
+    list.appendChild(d);
+  });
+  if (!S.styles.length) list.innerHTML = '<div class="empty">Aucun style.</div>';
+}
+
+document.getElementById('selStyle').onchange = e => {
+  S.selStyle = e.target.value || null;
+  const st = S.styles.find(x => x.id === S.selStyle);
+  if (st){ document.getElementById('stName').value = st.name; document.getElementById('stPrompt').value = st.prompt; }
+  renderStyles();
+};
+
+document.getElementById('stSave').onclick = () => {
+  const name = document.getElementById('stName').value.trim();
+  const prompt = document.getElementById('stPrompt').value.trim();
+  if (!name || !prompt) return setStatus('stStatus','Nom et prompt requis.','bad');
+  const existing = S.styles.find(x => x.id === S.selStyle);
+  if (existing){ existing.name = name; existing.prompt = prompt; }
+  else { const n = { id: uid(), name, prompt }; S.styles.push(n); S.selStyle = n.id; }
+  saveAll(); renderStyles(); setStatus('stStatus','Style enregistré.','ok');
+};
+
+document.getElementById('stDelete').onclick = () => {
+  if (!S.selStyle) return;
+  S.styles = S.styles.filter(x => x.id !== S.selStyle);
+  S.selStyle = null; saveAll(); renderStyles();
+  document.getElementById('stName').value = ''; document.getElementById('stPrompt').value = '';
+  setStatus('stStatus','Style supprimé.','ok');
+};
+
+document.getElementById('stImprove').onclick = async () => {
+  const txt = document.getElementById('stPrompt').value.trim();
+  if (!txt) return setStatus('stStatus','Écris d\'abord un prompt.','bad');
+  setStatus('stStatus','Amélioration en cours…','');
+  try{
+    const out = await callText(`Tu es directeur artistique spécialisé en cartes de vœux. Réécris ce prompt de style en un prompt système structuré, précis, avec palette, texture, lumière, composition. Sans photoréalisme excessif.\n\n${txt}`);
+    document.getElementById('stPrompt').value = out.trim();
+    setStatus('stStatus','Prompt amélioré.','ok');
+  }catch(e){ setStatus('stStatus','Erreur : ' + e.message,'bad'); }
+};
+
+// ============================================================
+// ANIMATIONS UI
+// ============================================================
+function renderAnimList(){
+  const el = document.getElementById('animList');
+  el.innerHTML = '';
+  Object.entries(ANIMATIONS).forEach(([key, a]) => {
+    const d = document.createElement('div');
+    d.className = 'anim-label' + (S.currentAnim === key ? ' active' : '');
+    d.style.fontSize = '13px';
+    d.style.padding = '8px 14px';
+    d.innerHTML = `<b>${a.name}</b> — <span style="color:var(--mut)">${a.desc}</span>`;
+    d.onclick = () => {
+      S.currentAnim = key;
+      renderAnimList();
+      renderAnimChooser();
+      applyCard();
+    };
+    el.appendChild(d);
+  });
+}
+
+function renderAnimChooser(){
+  const el = document.getElementById('animChooser');
+  el.innerHTML = '';
+  const occ = document.getElementById('selOccasion').value;
+  S.currentOccasion = occ;
+  Object.entries(ANIMATIONS).forEach(([key, a]) => {
+    const d = document.createElement('div');
+    d.className = 'anim-label' + (S.currentAnim === key ? ' active' : '');
+    d.textContent = a.name;
+    d.onclick = () => {
+      S.currentAnim = key;
+      renderAnimChooser();
+      applyCard();
+    };
+    el.appendChild(d);
+  });
+}
+
+document.getElementById('selOccasion').onchange = () => {
+  const occ = document.getElementById('selOccasion').value;
+  S.currentOccasion = occ;
+  const sugg = Object.entries(ANIMATIONS).find(([k,a]) => a.occasion.includes(occ));
+  if (sugg) S.currentAnim = sugg[0];
+  renderAnimChooser();
+};
+
+// ============================================================
+// APPLIQUER MESSAGE + ANIMATION À LA CARTE
+// ============================================================
+document.getElementById('btnApply').onclick = applyCard;
+
+function applyCard(){
+  const msg = document.getElementById('msgText').value.trim() || 'Votre message apparaîtra ici...';
+  const from = document.getElementById('msgFrom').value.trim();
+  S.currentMsg = msg;
+  S.currentFrom = from;
+
+  const img = S.currentImage;
+  const prevImg = document.getElementById('previewImg');
+  if (img){ prevImg.src = img; prevImg.style.display = 'block'; }
+  else { prevImg.style.display = 'none'; }
+
+  document.getElementById('previewMsg').textContent = msg;
+  document.getElementById('previewFrom').textContent = from;
+
+  // Animation
+  const layer = document.getElementById('animLayer');
+  layer.innerHTML = '';
+  buildAnimation(layer, S.currentAnim);
+
+  // Update animations view preview
+  const layer2 = document.getElementById('animLayer2');
+  if (layer2){
+    layer2.innerHTML = '';
+    buildAnimation(layer2, S.currentAnim);
+  }
+  document.getElementById('previewMsg2').textContent = msg;
+  document.getElementById('previewFrom2').textContent = from;
+  const prevImg2 = document.getElementById('previewImg2');
+  if (img && prevImg2){ prevImg2.src = img; prevImg2.style.display = 'block'; }
+
+  setStatus('previewStatus', 'Aperçu mis à jour.', 'ok');
+}
+
+function buildAnimation(layer, type){
+  if (!type || type === 'none') return;
+  if (type === 'confetti'){
+    const colors = ['#f43f5e','#fbbf24','#3b82f6','#a855f7','#10b981','#f97316','#ec4899'];
+    for (let i=0;i<40;i++){
+      const c = document.createElement('div');
+      c.className = 'anim-confetti';
+      c.style.left = Math.random()*100 + '%';
+      c.style.background = colors[i % colors.length];
+      c.style.animationDuration = (2 + Math.random()*3) + 's';
+      c.style.animationDelay = Math.random()*3 + 's';
+      layer.appendChild(c);
+    }
+  } else if (type === 'petals'){
+    const colors = ['#f9a8d4','#fbcfe8','#fda4af','#fecdd3','#fef3c7'];
+    for (let i=0;i<30;i++){
+      const c = document.createElement('div');
+      c.className = 'anim-petal';
+      c.style.left = Math.random()*100 + '%';
+      c.style.background = colors[i % colors.length];
+      c.style.width = (10 + Math.random()*10) + 'px';
+      c.style.height = (10 + Math.random()*10) + 'px';
+      c.style.animationDuration = (4 + Math.random()*4) + 's';
+      c.style.animationDelay = Math.random()*4 + 's';
+      layer.appendChild(c);
+    }
+  } else if (type === 'stars'){
+    for (let i=0;i<50;i++){
+      const c = document.createElement('div');
+      c.className = 'anim-star';
+      c.style.left = Math.random()*100 + '%';
+      c.style.top = Math.random()*100 + '%';
+      c.style.width = (2 + Math.random()*4) + 'px';
+      c.style.height = c.style.width;
+      c.style.animationDuration = (1 + Math.random()*2) + 's';
+      c.style.animationDelay = Math.random()*2 + 's';
+      layer.appendChild(c);
+    }
+  } else if (type === 'hearts'){
+    for (let i=0;i<20;i++){
+      const c = document.createElement('div');
+      c.className = 'anim-heart';
+      c.textContent = '💖';
+      c.style.left = Math.random()*100 + '%';
+      c.style.animationDuration = (3 + Math.random()*3) + 's';
+      c.style.animationDelay = Math.random()*4 + 's';
+      layer.appendChild(c);
+    }
+  } else if (type === 'sparkles'){
+    for (let i=0;i<25;i++){
+      const c = document.createElement('div');
+      c.className = 'anim-sparkle';
+      c.textContent = '✨';
+      c.style.left = Math.random()*100 + '%';
+      c.style.top = Math.random()*100 + '%';
+      c.style.animationDuration = (1.5 + Math.random()*2) + 's';
+      c.style.animationDelay = Math.random()*2 + 's';
+      layer.appendChild(c);
+    }
+  }
+}
+
+// ============================================================
+// MESSAGE IA
+// ============================================================
+document.getElementById('btnImproveMsg').onclick = async () => {
+  const txt = document.getElementById('msgText').value.trim();
+  const occ = document.getElementById('selOccasion').value;
+  if (!txt) return setStatus('msgStatus','Écris d\'abord un message.','bad');
+  setStatus('msgStatus','Amélioration en cours…','');
+  try{
+    const out = await callText(`Tu es un poète et rédacteur de cartes de vœux. Améliore ce message pour l'occasion "${occ}". Garde le sens et la longueur similaire, rends-le plus touchant, personnel et évocateur. Retourne uniquement le texte final, sans guillemets.\n\n${txt}`);
+    document.getElementById('msgText').value = out.trim();
+    setStatus('msgStatus','Message amélioré.','ok');
+    applyCard();
+  }catch(e){ setStatus('msgStatus','Erreur : ' + e.message,'bad'); }
+};
+
+// ============================================================
+// GÉNÉRATION DES VISUELS
+// ============================================================
+document.getElementById('btnAnalyze').onclick = async () => {
+  const f = document.getElementById('refFile').files[0];
+  if (!f) return setStatus('status','Choisis une image de référence.','bad');
+  setStatus('status','Analyse de la référence…','');
+  try{
+    const dataUrl = await fileToDataUrl(f);
+    const desc = await callVision(dataUrl);
+    document.getElementById('prompt').value = (document.getElementById('prompt').value + ' ' + desc).trim();
+    setStatus('status','Référence analysée et injectée.','ok');
+  }catch(e){ setStatus('status','Erreur analyse : ' + e.message,'bad'); }
+};
+
+function fileToDataUrl(file){
+  return new Promise((res,rej)=>{
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+document.getElementById('btnGen').onclick = generateAll;
+document.getElementById('btnStop').onclick = () => { S.stop = true; setStatus('status','Arrêt demandé…','bad'); };
+document.getElementById('btnPause').onclick = () => {
+  S.paused = !S.paused;
+  document.getElementById('btnPause').textContent = S.paused ? '▶ Reprendre' : '⏸ Pause';
+};
+
+async function generateAll(){
+  if (S.running) return;
+  if (!S.keys.length) return setStatus('status','Ajoute au moins une clé API (panneau en bas).','bad');
+
+  const st = S.styles.find(x => x.id === S.selStyle);
+  const userPrompt = document.getElementById('prompt').value.trim();
+  const optimizer = document.getElementById('optimizer').checked;
+  const res = document.getElementById('res').value;
+  const ratio = document.getElementById('ratio').value;
+  const count = +document.getElementById('count').value;
+  const conc = +document.getElementById('conc').value;
+  const occasion = document.getElementById('selOccasion').value;
+
+  if (!st && !userPrompt) return setStatus('status','Choisis un style ou écris un prompt.','bad');
+
+  S.running = true; S.stop = false; S.paused = false;
+  document.getElementById('btnPause').textContent = '⏸ Pause';
+  document.getElementById('out').innerHTML = '';
+  document.getElementById('prog').style.width = '0%';
+  document.getElementById('resCount').textContent = '0';
+
+  const basePrompt = userPrompt || '';
+  const styleTxt = st ? st.prompt : '';
+  const occasionTxt = occasion !== 'autre' ? `Occasion : ${occasion}.` : '';
+
+  const tasks = [];
+  for (let i=0;i<count;i++) tasks.push({ idx:i });
+
+  setStatus('status', `${tasks.length} visuel(s) · concurrence ${conc} · ${S.keys.length} clé(s)`, '');
+  let done = 0, errors = 0;
+  const session = { id: uid(), date: Date.now(), style: st?st.name:'—', prompt: basePrompt, items: [] };
+
+  async function worker(){
+    while (tasks.length && !S.stop){
+      while (S.paused && !S.stop) await sleep(300);
+      if (S.stop) break;
+      const t = tasks.shift();
+      if (!t) break;
+
+      let finalPrompt = [styleTxt, occasionTxt, basePrompt].filter(Boolean).join('. ');
+      try{
+        if (optimizer && (styleTxt || basePrompt)){
+          const improved = await callText(`Réécris ce prompt de carte de vœux pour le rendre plus précis et évocateur, sans changer le sujet. Retourne uniquement le prompt final.\n\n${finalPrompt}`);
+          if (improved.trim()) finalPrompt = improved.trim();
+        }
+        const url = await callImage(finalPrompt, res, ratio);
+        S.totalGen++;
+        session.items.push({ prompt: finalPrompt, url });
+        addThumb(url, finalPrompt, false);
+        done++;
+        document.getElementById('resCount').textContent = done;
+        document.getElementById('prog').style.width = Math.round(done/(done+errors+tasks.length)*100) + '%';
+        setStatus('status', `✓ ${done} · ✗ ${errors} · restant ${tasks.length}`, 'ok');
+      }catch(e){
+        errors++;
+        setStatus('status', `Erreur : ${e.message} · ✓ ${done} · ✗ ${errors}`, 'bad');
+      }
+    }
+  }
+
+  const workers = Array.from({length: Math.min(conc, tasks.length)}, worker);
+  await Promise.all(workers);
+
+  S.running = false;
+  if (session.items.length){ S.history.unshift(session); saveAll(); }
+  setStatus('status', `Terminé : ${done} visuel(s) · ${errors} erreur(s).`, errors?'bad':'ok');
+  document.getElementById('prog').style.width = '100%';
+  renderKeys();
+}
+
+// ============================================================
+// THUMBS / FAVS / HISTORY
+// ============================================================
+function addThumb(url, prompt, isFav){
+  const out = document.getElementById('out');
+  const d = document.createElement('div');
+  d.className = 'thumb';
+  d.innerHTML = `<img src="${url}" alt=""><button class="fav">${isFav?'★':'☆'}</button><div class="cap">${esc(prompt.slice(0,120))}</div>`;
+  d.onclick = (e) => {
+    if (e.target.classList.contains('fav')) return;
+    S.currentImage = url;
+    document.getElementById('previewImg').src = url;
+    document.getElementById('previewImg').style.display = 'block';
+    document.getElementById('previewBadge').textContent = 'Image chargée';
+    applyCard();
+  };
+  d.querySelector('.fav').onclick = (e) => {
+    e.stopPropagation();
+    const exists = S.favs.find(f => f.url === url);
+    if (exists){ S.favs = S.favs.filter(f => f.url !== url); e.target.textContent = '☆'; }
+    else { S.favs.push({ url, prompt, date: Date.now() }); e.target.textContent = '★'; }
+    saveAll();
+  };
+  if (isFav) d.querySelector('.fav').textContent = '★';
+  out.prepend(d);
+}
+
+function renderFavs(){
+  const out = document.getElementById('favOut');
+  out.innerHTML = '';
+  if (!S.favs.length) return out.innerHTML = '<div class="empty">Aucune carte favorite. Clique sur ☆ sur une image.</div>';
+  S.favs.slice().reverse().forEach(f => {
+    const d = document.createElement('div');
+    d.className = 'thumb';
+    d.innerHTML = `<img src="${f.url}" alt=""><button class="fav">★</button><div class="cap">${esc(f.prompt.slice(0,120))}</div>`;
+    d.querySelector('.fav').onclick = () => {
+      S.favs = S.favs.filter(x => x.url !== f.url);
+      saveAll(); renderFavs();
+    };
+    d.onclick = (e) => {
+      if (e.target.classList.contains('fav')) return;
+      S.currentImage = f.url;
+      document.getElementById('previewImg').src = f.url;
+      document.getElementById('previewImg').style.display = 'block';
+      applyCard();
+      document.querySelector('.tab[data-v=generate]').click();
+    };
+    out.appendChild(d);
+  });
+}
+
+function renderHistory(){
+  const h = document.getElementById('hist');
+  h.innerHTML = '';
+  document.getElementById('histCount').textContent = S.history.length;
+  if (!S.history.length) return h.innerHTML = '<div class="empty">Aucune génération pour l\'instant.</div>';
+  S.history.forEach(s => {
+    const d = document.createElement('div');
+    d.className = 'hitem';
+    const dt = new Date(s.date).toLocaleString('fr-FR');
+    d.innerHTML = `
+      <div class="meta"><span>📅 ${dt}</span><span>🎨 ${esc(s.style)}</span><span>🖼 ${s.items.length}</span></div>
+      <div class="prompt">${esc(s.prompt || '(prompt libre)')}</div>
+      <div class="thumbs"></div>
+      <div class="btnrow">
+        <button class="ghost small" data-act="replay">↻ Régénérer</button>
+        <button class="danger small" data-act="del">🗑 Supprimer</button>
+      </div>
+    `;
+    const th = d.querySelector('.thumbs');
+    s.items.forEach(it => {
+      const t = document.createElement('div');
+      t.className = 'thumb';
+      t.innerHTML = `<img src="${it.url}" alt=""><button class="fav">${S.favs.find(f=>f.url===it.url)?'★':'☆'}</button><div class="cap">${esc(it.prompt.slice(0,90))}</div>`;
+      t.querySelector('.fav').onclick = (e) => {
+        e.stopPropagation();
+        const ex = S.favs.find(f=>f.url===it.url);
+        if (ex){ S.favs = S.favs.filter(f=>f.url!==it.url); e.target.textContent='☆'; }
+        else { S.favs.push({url:it.url, prompt:it.prompt, date:Date.now()}); e.target.textContent='★'; }
+        saveAll();
+      };
+      t.onclick = (e) => {
+        if (e.target.classList.contains('fav')) return;
+        S.currentImage = it.url;
+        document.getElementById('previewImg').src = it.url;
+        document.getElementById('previewImg').style.display = 'block';
+        applyCard();
+        document.querySelector('.tab[data-v=generate]').click();
+      };
+      th.appendChild(t);
+    });
+    d.querySelector('[data-act=del]').onclick = () => {
+      S.history = S.history.filter(x => x.id !== s.id);
+      saveAll(); renderHistory();
+    };
+    d.querySelector('[data-act=replay]').onclick = () => {
+      document.getElementById('prompt').value = s.prompt || '';
+      document.querySelector('.tab[data-v=generate]').click();
+    };
+    h.appendChild(d);
+  });
+}
+
+// ============================================================
+// DOWNLOAD HTML CARD
+// ============================================================
+document.getElementById('btnDownload').onclick = () => {
+  if (!S.currentImage) return setStatus('previewStatus','Génère ou charge d\'abord un visuel.','bad');
+  const msg = document.getElementById('msgText').value.trim() || 'Meilleurs vœux !';
+  const from = document.getElementById('msgFrom').value.trim();
+  const anim = S.currentAnim;
+  const imgUrl = S.currentImage;
+
+  const animCSS = `
     @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-12px)} }
     @keyframes confetti-fall { 0%{transform:translateY(-100vh) rotate(0deg);opacity:1} 100%{transform:translateY(100vh) rotate(720deg);opacity:0} }
     @keyframes petal-fall { 0%{transform:translateY(-100vh) translateX(0) rotate(0deg);opacity:1} 100%{transform:translateY(100vh) translateX(60px) rotate(360deg);opacity:0} }
@@ -20,24 +886,195 @@
     .anim-star{position:absolute;width:4px;height:4px;background:#fff;border-radius:50%;animation:star-twinkle ease-in-out infinite}
     .anim-heart{position:absolute;font-size:20px;bottom:-30px;animation:heart-float ease-out infinite}
     .anim-sparkle{position:absolute;font-size:16px;animation:sparkle ease-in-out infinite}
-  
+  `;
+
+  const html = `<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><title>Carte de vœux</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f0a14;font-family:Georgia,serif}
+  .card{position:relative;width:min(90vw,420px);aspect-ratio:3/4;border-radius:16px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.6),0 0 0 2px #fbbf24}
+  .card img{width:100%;height:100%;object-fit:cover;display:block}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:24px;background:linear-gradient(0deg,rgba(0,0,0,.85) 0%,transparent 60%)}
+  .msg{font-size:20px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.8);line-height:1.4;font-style:italic}
+  .from{font-size:13px;color:#fbbf24;margin-top:8px;text-align:right}
+  ${animCSS}
 </style></head>
 <body>
 <div class="card">
-  <img src="https://platform-outputs.agnes-ai.space/images/t2i/task_BD88OWaFo9kgDTURfMolhrdvFNy3A4Fj/output_a1fb9863f7f24d64b8a0d2ddab79e149.png" alt="Carte de vœux">
+  <img src="${imgUrl}" alt="Carte de vœux">
   <div class="overlay">
-    <div class="msg">« Maman, tu es mon pilier, mon modèle et ma plus grande force. Bonne fête des mères ! »</div>
-    <div class="from">lacazesir</div>
+    <div class="msg">${esc(msg).replace(/\n/g,'<br>')}</div>
+    ${from ? `<div class="from">${esc(from)}</div>` : ''}
   </div>
   <div class="anim-layer" id="al"></div>
 </div>
 <script>
-const anim = "hearts";
+const anim = ${JSON.stringify(anim)};
 const layer = document.getElementById('al');
 if (anim === 'confetti'){ const colors=['#f43f5e','#fbbf24','#3b82f6','#a855f7','#10b981','#f97316','#ec4899']; for(let i=0;i<40;i++){const c=document.createElement('div');c.className='anim-confetti';c.style.left=Math.random()*100+'%';c.style.background=colors[i%colors.length];c.style.animationDuration=(2+Math.random()*3)+'s';c.style.animationDelay=Math.random()*3+'s';layer.appendChild(c);} }
 else if (anim === 'petals'){ const colors=['#f9a8d4','#fbcfe8','#fda4af','#fecdd3','#fef3c7']; for(let i=0;i<30;i++){const c=document.createElement('div');c.className='anim-petal';c.style.left=Math.random()*100+'%';c.style.background=colors[i%colors.length];c.style.width=(10+Math.random()*10)+'px';c.style.height=(10+Math.random()*10)+'px';c.style.animationDuration=(4+Math.random()*4)+'s';c.style.animationDelay=Math.random()*4+'s';layer.appendChild(c);} }
 else if (anim === 'stars'){ for(let i=0;i<50;i++){const c=document.createElement('div');c.className='anim-star';c.style.left=Math.random()*100+'%';c.style.top=Math.random()*100+'%';c.style.width=(2+Math.random()*4)+'px';c.style.height=c.style.width;c.style.animationDuration=(1+Math.random()*2)+'s';c.style.animationDelay=Math.random()*2+'s';layer.appendChild(c);} }
 else if (anim === 'hearts'){ for(let i=0;i<20;i++){const c=document.createElement('div');c.className='anim-heart';c.textContent='💖';c.style.left=Math.random()*100+'%';c.style.animationDuration=(3+Math.random()*3)+'s';c.style.animationDelay=Math.random()*4+'s';layer.appendChild(c);} }
 else if (anim === 'sparkles'){ for(let i=0;i<25;i++){const c=document.createElement('div');c.className='anim-sparkle';c.textContent='✨';c.style.left=Math.random()*100+'%';c.style.top=Math.random()*100+'%';c.style.animationDuration=(1.5+Math.random()*2)+'s';c.style.animationDelay=Math.random()*2+'s';layer.appendChild(c);} }
+<\/script>
+</body></html>`;
+
+  const blob = new Blob([html], {type:'text/html'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'carte-voeux-' + Date.now() + '.html';
+  a.click();
+  setStatus('previewStatus','Carte téléchargée en HTML autonome.', 'ok');
+};
+
+// ============================================================
+// API KEYS
+// ============================================================
+function renderKeys(){
+  const list = document.getElementById('keysList');
+  list.innerHTML = '';
+  S.keys.forEach((k,i) => {
+    const d = document.createElement('div');
+    d.className = 'keyrow';
+    d.innerHTML = `<span class="mask">${esc(mask(k))}</span><button class="del" data-i="${i}">✕</button>`;
+    list.appendChild(d);
+  });
+  if (!S.keys.length) list.innerHTML = '<div class="empty">Aucune clé.</div>';
+  document.getElementById('apiBadge').textContent = S.keys.length + ' clé' + (S.keys.length>1?'s':'');
+  document.getElementById('kpiKeys').textContent = S.keys.length;
+  document.getElementById('kpiImgs').textContent = S.totalGen;
+  document.getElementById('kpiRpm').textContent = S.keys.length * 5;
+  list.querySelectorAll('.del').forEach(b => b.onclick = () => {
+    S.keys.splice(+b.dataset.i,1); saveAll(); renderKeys();
+  });
+}
+function mask(k){ if (k.length<=12) return k; return k.slice(0,7)+'…'+k.slice(-4); }
+
+document.getElementById('apiAdd').onclick = () => {
+  const raw = document.getElementById('apiInput').value;
+  const arr = raw.split('\n').map(s => s.trim()).filter(s => s.startsWith('sk-'));
+  if (!arr.length) return setStatus('apiStatus','Aucune clé valide (doit commencer par sk-).','bad');
+  S.keys = [...new Set([...S.keys, ...arr])];
+  saveAll(); renderKeys();
+  document.getElementById('apiInput').value = '';
+  setStatus('apiStatus', arr.length + ' clé(s) ajoutée(s).','ok');
+};
+
+document.getElementById('apiTest').onclick = async () => {
+  if (!S.keys.length) return setStatus('apiStatus','Aucune clé.','bad');
+  setStatus('apiStatus','Test en cours…','');
+  let ok = 0;
+  for (const k of S.keys){
+    try{ await ping(k); ok++; }catch(e){}
+  }
+  setStatus('apiStatus', ok + '/' + S.keys.length + ' clé(s) valide(s).', ok?'ok':'bad');
+};
+
+function nextKey(){
+  if (!S.keys.length) throw new Error('Aucune clé API. Ajoute-en une en bas.');
+  const k = S.keys[S.keyIdx % S.keys.length];
+  S.keyIdx++;
+  return k;
+}
+
+async function ping(key){
+  const r = await fetch(API_BASE + '/models', { headers:{ 'Authorization':'Bearer '+key }});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return true;
+}
+
+// ============================================================
+// API CALLS (avec gestion 429)
+// ============================================================
+const keyCooldowns = {};
+
+function pickKey(){
+  if (!S.keys.length) throw new Error('Aucune clé API.');
+  const now = Date.now();
+  for (let i = 0; i < S.keys.length; i++){
+    const k = S.keys[(S.keyIdx + i) % S.keys.length];
+    if (!keyCooldowns[k] || keyCooldowns[k] < now){
+      S.keyIdx = (S.keyIdx + i + 1) % S.keys.length;
+      return k;
+    }
+  }
+  const soonest = Math.min(...Object.values(keyCooldowns));
+  const wait = Math.max(1000, soonest - now);
+  throw new Error(`Toutes les clés sont en cooldown. Réessaie dans ${Math.ceil(wait/1000)}s.`);
+}
+
+async function apiFetch(path, body){
+  const key = pickKey();
+  const r = await fetch(API_BASE + path, {
+    method: 'POST',
+    headers: { 'Content-Type':'application/json', 'Authorization':'Bearer '+key },
+    body: JSON.stringify(body)
+  });
+  if (r.status === 429){
+    const ra = r.headers.get('Retry-After');
+    const secs = ra ? parseInt(ra, 10) : 60;
+    keyCooldowns[key] = Date.now() + secs * 1000;
+    throw new Error(`429 (clé en cooldown ${secs}s) — réessaie.`);
+  }
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+async function callText(sysUser){
+  const j = await apiFetch('/chat/completions', {
+    model: MODEL_TEXT,
+    messages: [
+      { role:'system', content:'Tu es un poète et directeur artistique spécialisé en cartes de vœux. Tu ne produis que le texte demandé, sans préambule.' },
+      { role:'user', content: sysUser }
+    ],
+    temperature: 0.7
+  });
+  return j.choices?.[0]?.message?.content || '';
+}
+
+async function callVision(dataUrl){
+  const j = await apiFetch('/chat/completions', {
+    model: MODEL_VISION,
+    messages: [{
+      role:'user',
+      content: [
+        { type:'text', text:'Décris cette image de référence pour une carte de vœux : ambiance, palette, style, éléments décoratifs, lumière, composition. Formule une description exploitable comme prompt.' },
+        { type:'image_url', image_url:{ url: dataUrl } }
+      ]
+    }],
+    temperature: 0.3
+  });
+  return j.choices?.[0]?.message?.content || '';
+}
+
+async function callImage(prompt, size, ratio){
+  const j = await apiFetch('/images/generations', {
+    model: MODEL_IMAGE,
+    prompt, n: 1,
+    size: size,
+    aspect_ratio: ratio
+  });
+  const url = j.data?.[0]?.url;
+  if (!url) throw new Error('Pas d\'URL retournée');
+  return url;
+}
+
+// ============================================================
+// API PANEL TOGGLE
+// ============================================================
+document.getElementById('apiHead').onclick = () => {
+  document.getElementById('apiPanel').classList.toggle('open');
+};
+
+// ============================================================
+// INIT
+// ============================================================
+renderStyles();
+renderKeys();
+renderAnimChooser();
+renderAnimList();
+applyCard();
+setStatus('apiStatus', S.keys.length ? S.keys.length + ' clé(s) configurée(s).' : 'Aucune clé. Ajoute-en une.', S.keys.length?'ok':'');
 </script>
-</body></html>
+</body>
+</html>
